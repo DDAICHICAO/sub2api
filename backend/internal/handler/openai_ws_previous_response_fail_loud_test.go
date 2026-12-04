@@ -322,15 +322,28 @@ func TestOpenAIResponsesWebSocket_FirstFrameStickyHitContinuesWithPreviousRespon
 	require.Equal(t, "resp_ws_sticky_turn_1", gjson.GetBytes(secondUpstreamPayload, "previous_response_id").String())
 }
 
-func TestOpenAIResponsesWebSocket_GrokFirstFramePreviousResponseIDNotRejectedByOpenAIStickyCheck(t *testing.T) {
-	got := runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
-		firstPayload:      `{"type":"response.create","model":"public-alias","previous_response_id":"resp_grok_prev_1","input":[{"type":"message","role":"user","content":"full history"}]}`,
+func TestOpenAIResponsesWebSocket_GrokBridgeRequiresFullHistoryAfterReconnect(t *testing.T) {
+	route := openAIResponsesWSUsageLogCase{
 		group:             compositeWSGroup("public-alias"),
 		accountPlatform:   service.PlatformGrok,
 		ingressMode:       service.OpenAIWSIngressModeCtxPool,
 		compositeResolver: compositeWSResolver(service.PlatformGrok, service.CompositeRouteEndpointResponses, "grok-4.3"),
-	})
+	}
+
+	// A Grok route reaches its HTTP bridge even without an OpenAI sticky binding.
+	// The bridge must ask for a full resend before forwarding an orphaned delta.
+	stale := route
+	stale.firstPayload = `{"type":"response.create","model":"public-alias","previous_response_id":"resp_grok_prev_1","input":"Which word?"}`
+	stale.firstFrameCloseExpected = true
+	stale.closeReason = "resend full input without previous_response_id"
+	runOpenAIResponsesWebSocketUsageLogCase(t, stale)
+
+	const transcript = `[{"type":"message","role":"user","content":"Remember PLUM"},{"type":"message","role":"assistant","content":"OK"},{"type":"message","role":"user","content":"Which word?"}]`
+	resend := route
+	resend.firstPayload = `{"type":"response.create","model":"public-alias","input":` + transcript + `}`
+	got := runOpenAIResponsesWebSocketUsageLogCase(t, resend)
 	require.Len(t, got.upstreamPayloads, 1)
+	require.JSONEq(t, transcript, gjson.GetBytes(got.upstreamPayloads[0], "input").Raw)
 	require.Equal(t, "grok-4.3", gjson.GetBytes(got.upstreamPayloads[0], "model").String())
 	require.Equal(t, "response.completed", gjson.GetBytes(got.clientEvents[0], "type").String())
 }
