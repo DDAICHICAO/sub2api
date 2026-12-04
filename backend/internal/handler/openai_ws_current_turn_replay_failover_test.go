@@ -63,7 +63,7 @@ func (u *wsReplayFailoverUpstream) DoWithTLS(req *http.Request, proxyURL string,
 	return u.Do(req, proxyURL, accountID, accountConcurrency)
 }
 
-func TestOpenAIResponsesWebSocket_CurrentTurnReplayAfterContinuationIsNotRejected(t *testing.T) {
+func TestOpenAIResponsesWebSocket_HTTPBridgeReconnectRequiresFullHistoryBeforeContinuation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	upstream := &wsReplayFailoverUpstream{calls: map[int64]int{}, bodies: map[int64][][]byte{}}
 
@@ -180,10 +180,18 @@ func TestOpenAIResponsesWebSocket_CurrentTurnReplayAfterContinuationIsNotRejecte
 	require.Equal(t, "resp_f1_seed", gjson.GetBytes(msg, "response.id").String(), string(msg))
 	require.NoError(t, c1.Close(coderws.StatusNormalClosure, "done"))
 
-	// Continuation connection: first frame continues resp_f1_seed (sticky hit 9921).
+	// The account binding survives reconnect, but the HTTP bridge replay history does not.
+	stale := dial()
+	defer func() { _ = stale.CloseNow() }()
+	write(stale, `{"type":"response.create","model":"gpt-5.1","previous_response_id":"resp_f1_seed","input":[{"type":"message","role":"user","content":"turn1"}]}`)
+	_, err = readUntilTerminal(stale)
+	require.Equal(t, coderws.StatusPolicyViolation, coderws.CloseStatus(err))
+	require.ErrorContains(t, err, "full input")
+
+	// Resend the actual transcript, then continue on this connection.
 	c2 := dial()
 	defer func() { _ = c2.CloseNow() }()
-	write(c2, `{"type":"response.create","model":"gpt-5.1","previous_response_id":"resp_f1_seed","input":[{"type":"message","role":"user","content":"turn1"}]}`)
+	write(c2, `{"type":"response.create","model":"gpt-5.1","input":[{"type":"message","role":"user","content":"seed"},{"type":"message","role":"assistant","content":"ok-resp_f1_seed"},{"type":"message","role":"user","content":"turn1"}]}`)
 	msg, err = readUntilTerminal(c2)
 	require.NoError(t, err)
 	require.Equal(t, "resp_f1_turn1", gjson.GetBytes(msg, "response.id").String(), string(msg))
@@ -197,6 +205,8 @@ func TestOpenAIResponsesWebSocket_CurrentTurnReplayAfterContinuationIsNotRejecte
 
 	upstream.mu.Lock()
 	defer upstream.mu.Unlock()
+	require.Len(t, upstream.bodies[9921], 3, "the unresolved continuation must never reach the upstream")
 	require.Len(t, upstream.bodies[9922], 1)
+	require.Equal(t, "seed", gjson.GetBytes(upstream.bodies[9922][0], "input.0.content").String())
 	require.False(t, gjson.GetBytes(upstream.bodies[9922][0], "previous_response_id").Exists())
 }
