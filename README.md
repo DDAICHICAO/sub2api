@@ -26,7 +26,7 @@ Sub2API aggregates and distributes subscription quotas and API keys across upstr
 
 ### Fork Highlights
 
-- **Independent Release & Image Pipeline**: Versioned container images published to `ghcr.io/ddaichicao/sub2api` (`latest` and pinned tags such as `0.2.29`) alongside GitHub Releases.
+- **Independent Release & Image Pipeline**: Versioned container images published to `ghcr.io/ddaichicao/sub2api` (`latest` and pinned tags such as `0.2.31`) alongside GitHub Releases.
 - **One-Click Docker Online Upgrades**: Host-owned updater daemon ([`deploy/docker-updater`](deploy/docker-updater/README.md)) enables in-panel Docker upgrades without mounting `docker.sock` into the app container, with image verification, `pg_dump` backups, in-place switching, and automatic rollback on failure.
 - **OpenAI / Codex Protocol Enhancements**:
   - Preserves supported official Codex client protocol & session correlation and keeps fallback Codex versions up to date;
