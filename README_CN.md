@@ -26,7 +26,7 @@ Sub2API 用于统一管理和分发各类 AI 产品的订阅配额与 API Key（
 
 ### 本 Fork 增强特性
 
-- **独立发行通道与容器镜像**：通过 GitHub Releases 与 `ghcr.io/ddaichicao/sub2api` 发布版本化镜像（`latest` 与固定版本号如 `0.2.31`）。
+- **独立发行通道与容器镜像**：通过 GitHub Releases 与 `ghcr.io/ddaichicao/sub2api` 发布版本化镜像（`latest` 与固定版本号如 `0.2.32`）。
 - **Docker 管理后台一键在线升级**：内置宿主机侧独立更新服务（[`deploy/docker-updater`](deploy/docker-updater/README.md)），无需向应用容器挂载 `docker.sock`，自动完成镜像校验、PostgreSQL `pg_dump` 备份、单容器原地切换与失败回退。
 - **OpenAI / Codex 协议与稳定性增强**：
   - 保持官方 Codex 客户端协议与会话关联兼容，及时跟进 Codex 回退版本；
