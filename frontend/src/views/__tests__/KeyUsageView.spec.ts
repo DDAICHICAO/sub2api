@@ -106,7 +106,7 @@ vi.mock('@/stores', () => ({
 
 describe('KeyUsageView daily detail', () => {
   beforeEach(() => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
     showInfo.mockReset()
     showSuccess.mockReset()
     showError.mockReset()
@@ -175,6 +175,44 @@ describe('KeyUsageView daily detail', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each([
+    { phase: 'before the first frame', elapsed: 0 },
+    { phase: 'during the start delay', elapsed: 16 },
+    { phase: 'during the animation', elapsed: 250 },
+    { phase: 'after completion', elapsed: 1200 },
+  ])('animates quota usage and stops scheduling frames on unmount $phase', async ({ elapsed }) => {
+    const requestFrame = vi.fn((cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16))
+    vi.stubGlobal('requestAnimationFrame', requestFrame)
+    const wrapper = mount(KeyUsageView, {
+      global: {
+        stubs: {
+          RouterLink: { template: '<a><slot /></a>' },
+          LocaleSwitcher: true,
+          Icon: true,
+        },
+      },
+    })
+
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    vi.advanceTimersByTime(elapsed)
+    await nextTick()
+    const percentage = wrapper.text().match(/(\d+)%/)?.[1]
+    wrapper.unmount()
+
+    if (elapsed === 250) {
+      expect(Number(percentage)).toBeGreaterThan(0)
+      expect(Number(percentage)).toBeLessThan(10)
+    } else {
+      expect(percentage).toBe(elapsed === 1200 ? '10' : '0')
+    }
+    expect(requestFrame).toHaveBeenCalled()
+    requestFrame.mockClear()
+    vi.advanceTimersByTime(1200)
+    expect(requestFrame).not.toHaveBeenCalled()
+  })
+
   it('renders daily usage detail rows after a successful query', async () => {
     const wrapper = mount(KeyUsageView, {
       global: {
@@ -217,7 +255,6 @@ describe('KeyUsageView daily detail', () => {
   })
 
   it('queries the current local calendar date near midnight', async () => {
-    vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 6, 13, 0, 30))
 
     const wrapper = mount(KeyUsageView, {

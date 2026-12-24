@@ -26,7 +26,7 @@ Sub2API は複数の AI プロバイダー（OpenAI / Codex、Claude、Gemini、
 
 ### 本 Fork の主な拡張点
 
-- **独自リリース & コンテナイメージ**：GitHub Releases および `ghcr.io/ddaichicao/sub2api`（`latest` および `0.2.32` などの固定タグ）で配信。
+- **独自リリース & コンテナイメージ**：GitHub Releases および `ghcr.io/ddaichicao/sub2api`（`latest` および `0.2.33` などの固定タグ）で配信。
 - **管理画面からの Docker ワンクリックオンライン更新**：ホスト常駐の独立アップデータ（[`deploy/docker-updater`](deploy/docker-updater/README.md)）により、アプリコンテナへ `docker.sock` をマウントせず、イメージ検証・PostgreSQL `pg_dump` バックアップ・インプレース切替・失敗時ロールバックを自動化。
 - **OpenAI / Codex プロトコル強化**：公式 Codex クライアントのセッション整合性維持、フォールバック版数の追従、Responses Lite / OAuth 履歴での `web_search` 宣言補完、Fast / Ultra Fast ティア対応。
 - **セキュリティ & 依存関係の追従**：Go 1.27.4 へのアップグレードおよびフロントエンド依存関係（`vue-i18n`、`follow-redirects` 等）の脆弱性修正。
